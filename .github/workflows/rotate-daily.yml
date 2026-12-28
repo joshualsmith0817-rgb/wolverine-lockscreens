@@ -1,0 +1,40 @@
+name: Rotate daily lock screen
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # 4:00 AM EST / 5:00 AM EDT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Pick today's wallpaper and line
+        run: |
+          set -euo pipefail
+          TOTAL=$(grep -c '[^[:space:]]' lines.txt)
+          DOY=$(TZ=America/New_York date +%-j)
+          SLOT=$(( ((DOY - 1) % TOTAL) + 1 ))
+          NN=$(printf '%02d' "$SLOT")
+          echo "DOY=$DOY TOTAL=$TOTAL SLOT=$SLOT NN=$NN"
+          cp "$NN.png" today.png
+          sed -n "${SLOT}p" lines.txt > today.txt
+
+      - name: Commit and push if changed
+        run: |
+          set -euo pipefail
+          git add today.png today.txt
+          if git diff --cached --quiet; then
+            echo "today.png and today.txt already current"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rotate today.png and today.txt"
+          git push
